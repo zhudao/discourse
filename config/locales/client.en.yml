@@ -455,6 +455,8 @@ en:
       announcement: "Moved %{label} to position %{position} of %{total}"
       announcement_cross_list: "Moved %{label} to %{list}, position %{position} of %{total}"
       handle: "Reorder %{label}"
+      actions: "Actions for %{label}"
+      actions_description: "Use the arrow keys to move between rows. Press Enter for actions."
       handle_description: "Use the arrow keys to move between rows. Press Enter for move options."
       handle_description_drag_only: "Drag to move this row."
       remove: "Remove %{label}"
@@ -463,6 +465,7 @@ en:
       move_down: "Move down"
       move_to_top: "Move to top"
       move_to_bottom: "Move to bottom"
+      move_to: "Move to"
       move_to_list: "Move to %{list}"
       position: "%{position} of %{total}"
       at_start: "%{label} is already first"
@@ -6829,6 +6832,7 @@ en:
       select_template: "Select form templates"
     form_templates:
       upload_field:
+        type_and_extension_required: "Choose a file matching %{types} with one of these extensions: %{extensions}."
         upload: "Upload"
         uploading: "Uploading"
       errors:
@@ -8546,6 +8550,8 @@ en:
               delete: Delete a post.
               recover: Recover a post.
               list: List latest posts and private posts. RSS is also supported.
+            private_messages:
+              list: List personal messages in a user's inbox, sent, new, unread, and archive lists. Keys for all users must be restricted to specific usernames.
             revisions:
               read: "Get the latest or a specific revision."
               modify: "Hide, show, unlist, relist, or revert revisions."
