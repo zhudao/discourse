@@ -47,6 +47,7 @@ import { rollbackAllPrepends } from "discourse/lib/class-prepend";
 import { clearRegisteredCodeEditorLanguages } from "discourse/lib/code-editor-languages";
 import { _clearRegisteredActions } from "discourse/lib/composer/actions-registry";
 import { clearPopupMenuOptions } from "discourse/lib/composer/custom-popup-menu-options";
+import { resetComposerPickerTabs } from "discourse/lib/composer-picker";
 import { resetDeferredClassModifications } from "discourse/lib/deferred-class-modifications";
 import { clearBacklog } from "discourse/lib/deprecated";
 import { clearDesktopNotificationHandlers } from "discourse/lib/desktop-notifications";
@@ -286,6 +287,7 @@ export function testCleanup(app) {
   cleanupCssGeneratorTags();
   resetBeforeAuthCompleteCallbacks();
   clearPopupMenuOptions();
+  resetComposerPickerTabs();
   clearAdditionalAdminSidebarSectionLinks();
   clearAdditionalUserNavSidebarLinks();
   resetAdminPluginConfigNav();
@@ -599,3 +601,15 @@ export async function simulateKeys(element, keys) {
 }
 
 export const metaModifier = { [`${PLATFORM_KEY_MODIFIER}Key`]: true };
+
+/**
+ * Waits one animation frame, then for everything `settled` tracks.
+ *
+ * `settled` does not await frames, so work a browser schedules for the next frame (a coalesced
+ * pointer move, a ResizeObserver report) has not landed when it returns. Await this between an
+ * action and any assertion about work that arrives on the next frame.
+ */
+export async function settledAfterFrame() {
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await settled();
+}
