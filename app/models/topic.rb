@@ -223,13 +223,17 @@ class Topic < ActiveRecord::Base
   validate :title_edit_adds_words_needing_approval, on: :update, if: :title_changed?
 
   validates :featured_link, allow_nil: true, url: true
-  validate if: :featured_link do
+  validate if: -> { featured_link.present? && featured_link_changed? } do
     next if errors[:category_id].present?
-    if featured_link_changed? && !Guardian.new(user).can_edit_featured_link?(category_id)
+
+    if !SiteSetting.topic_featured_link_enabled
+      errors.add(:base, :featured_links_disabled)
+    elsif !user&.guardian&.can_edit_featured_link?(category_id)
       errors.add(:featured_link, :not_allowed)
+    else
+      normalize_featured_link
     end
   end
-  validate :normalize_featured_link, if: -> { featured_link.present? && featured_link_changed? }
 
   validates :external_id,
             allow_nil: true,
@@ -311,6 +315,7 @@ class Topic < ActiveRecord::Base
   has_one :topic_embed, dependent: :destroy
   has_one :linked_topic, dependent: :destroy
   has_one :nested_topic, dependent: :destroy
+  has_one :topic_slow_mode, dependent: :delete
 
   belongs_to :image_upload, class_name: "Upload"
   belongs_to :og_image_upload, class_name: "Upload"
@@ -318,6 +323,11 @@ class Topic < ActiveRecord::Base
 
   after_update :clear_page_not_found_topics_cache, if: :access_became_restricted?
   after_save :regenerate_og_image
+  after_save :clear_slow_mode_settings,
+             if: -> do
+               saved_change_to_slow_mode_seconds? && slow_mode_seconds_before_last_save.to_i > 0 &&
+                 slow_mode_seconds.to_i <= 0
+             end
 
   # When we want to temporarily attach some data to a forum topic (usually before serialization)
   attr_accessor :user_data
@@ -502,6 +512,11 @@ class Topic < ActiveRecord::Base
     else
       clear_generated_og_image!
     end
+  end
+
+  def clear_slow_mode_settings
+    TopicSlowMode.where(topic_id: id).delete_all
+    association(:topic_slow_mode).reset
   end
 
   def self.regenerate_og_image_after_replies_change(topic_id, replies_count)
@@ -1761,6 +1776,7 @@ class Topic < ActiveRecord::Base
     options.merge!(user: by_user) unless TopicTimer.public_types[status_type]
     topic_timers.find_by(options)&.finish!(reason, by_user: by_user)
     @public_topic_timer = nil
+    @slow_mode_topic_timer = nil
     nil
   end
 
@@ -1863,6 +1879,8 @@ class Topic < ActiveRecord::Base
       else
         topic_timers << topic_timer
       end
+
+      @slow_mode_topic_timer = nil if status_type == TopicTimer.types[:clear_slow_mode]
 
       topic_timer
     end

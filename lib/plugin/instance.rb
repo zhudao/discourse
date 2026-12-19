@@ -691,6 +691,23 @@ class Plugin::Instance
     DiscoursePluginRegistry.groups_callback_for_users_search_controller_action[callback] = block
   end
 
+  def reloadable_patch(plugin = self)
+    if Rails.env.development? && defined?(ActiveSupport::Reloader)
+      unloaded = false
+      ActiveSupport::Reloader.before_class_unload { unloaded = true }
+      ActiveSupport::Reloader.to_prepare do
+        next if !unloaded
+
+        # reload the patch
+        yield plugin
+        unloaded = false
+      end
+    end
+
+    # apply the patch
+    yield plugin
+  end
+
   # Add validation method but check that the plugin is enabled
   def validate(klass, name, &block)
     class_name = klass.to_s.classify
@@ -1143,11 +1160,16 @@ class Plugin::Instance
 
     original_method_alias = "__original_#{method}__"
     return if klass.respond_to?(original_method_alias)
+    class_name = klass.name
     reloadable_patch do
+      klass = class_name.constantize
       klass.singleton_class.alias_method(original_method_alias, method)
       klass.define_singleton_method(method) do
         public_send(original_method_alias) |
-          DiscoursePluginRegistry.public_send(register_name).flatten
+          DiscoursePluginRegistry
+            .public_send(register_name)
+            .flatten
+            .map { |item| (item.is_a?(Module) && item.name&.safe_constantize) || item }
       end
     end
   end
@@ -2059,23 +2081,6 @@ class Plugin::Instance
       ensure_directory(path)
       File.open(path, "w") { |f| f.write(contents) }
     end
-  end
-
-  def reloadable_patch(plugin = self)
-    if Rails.env.development? && defined?(ActiveSupport::Reloader)
-      unloaded = false
-      ActiveSupport::Reloader.before_class_unload { unloaded = true }
-      ActiveSupport::Reloader.to_prepare do
-        next if !unloaded
-
-        # reload the patch
-        yield plugin
-        unloaded = false
-      end
-    end
-
-    # apply the patch
-    yield plugin
   end
 
   def valid_locale?(custom_locale)
