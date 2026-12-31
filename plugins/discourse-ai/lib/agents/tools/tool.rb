@@ -84,6 +84,13 @@ module DiscourseAi
             []
           end
 
+          def redact_approval_parameter(key, value)
+            return value if value.blank?
+            return "[FILTERED]" if redacted_approval_parameters.map(&:to_s).include?(key.to_s)
+
+            value
+          end
+
           # Tools that can take minutes, so conversations can tell the user it is still working.
           def long_running?
             false
@@ -204,11 +211,11 @@ module DiscourseAi
         end
 
         def redacted_parameters
-          redacted = self.class.redacted_approval_parameters.map(&:to_s)
+          redacted = self.class.redacted_approval_parameters
           return parameters if redacted.blank? || !parameters.is_a?(Hash)
 
           parameters.each_with_object({}) do |(key, value), result|
-            result[key] = redacted.include?(key.to_s) && value.present? ? "[FILTERED]" : value
+            result[key] = self.class.redact_approval_parameter(key, value)
           end
         end
 
@@ -349,7 +356,6 @@ module DiscourseAi
             fd =
               FinalDestination.new(
                 url,
-                validate_uri: true,
                 max_redirects: 5,
                 follow_canonical: true,
                 default_user_agent: DiscourseAi::AiBot::USER_AGENT,
